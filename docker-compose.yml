@@ -1,0 +1,44 @@
+services:
+  voice-scribe:
+    build: .
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+  asr:
+    build: ./asr
+    environment:
+      LLM_URL: ${LLM_URL:-http://llm:8080}
+    depends_on:
+      llm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8766/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  llm:
+    build: ./llm
+    command:
+      - -m
+      - /models/qwen3-0.6b-q4_k_m.gguf
+      - --alias
+      - qwen3-0.6b
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ctx-size
+      - "8192"
+      - --parallel
+      - "1"
+      - --n-predict
+      - "800"
+      - --jinja
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    restart: unless-stopped
